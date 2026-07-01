@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "algorithm": "Ed25519",
+  "hash_algorithm": "SHA-256",
+  "params_sha256": "91048fc6b9019592cf2c2d05f2283b97484d7c2301b2f366553f057d9424c673",
+  "signature": "7Q7pPkQX7M9v5ALPgTuls1TWG/WhyDE1UkKRc/iCd1EGD+dQoM+JTTfKzS1y6mAXWKO36AchuhoaljFf1gZkAQ==",
+  "public_key_id": "da22e8ac3bc4c38f",
+  "signed_at": "2026-06-30T11:27:00.930806+00:00",
+  "metadata": {
+    "model_type": "logistic_regression",
+    "n_params": 5
+  }
+}

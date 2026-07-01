@@ -1,0 +1,10 @@
+{
+  "version": "1.0",
+  "algorithm": "Ed25519",
+  "hash_algorithm": "SHA-256",
+  "params_sha256": "dcf1cce686801d22d16b7316e36d1b39ea40b827b94117d2c219e8bab6983efd",
+  "signature": "wzdwf5wGi6xpO9PCedfKbl8RRj5qrqx+X5jLTGD9pYMCKeR2o4Y9ACuogBe4jWGnY7ZLSmXZdilYFPOXk1BsDw==",
+  "public_key_id": "b470c2ea487426c1",
+  "signed_at": "2026-06-30T11:27:00.936813+00:00",
+  "metadata": {}
+}
