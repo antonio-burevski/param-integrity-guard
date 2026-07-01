@@ -1,21 +1,17 @@
 # param-integrity-guard
 
-Cryptographic integrity protection for the **trained parameters** of a machine-learning model, using **Ed25519** digital signatures.
+Cryptographic integrity protection for trained ML model parameters, using Ed25519 digital signatures.
 
-The tool signs a model's learned parameters and verifies that signature before the model is ever used. Any unauthorized change to the parameters — a data/model-poisoning attack — is detected and the tampered model is rejected.
+The tool signs a model's learned parameters and verifies that signature before the model is loaded. If the parameters were tampered with -- a poisoning attack -- the check fails and the model is rejected.
 
-> Applied Cryptography course project. Standalone demo now; the signing/verification core is reusable and is meant to later plug into a larger ML evaluation system.
-
----
+> Applied Cryptography course project. The signing/verification core is designed to plug into a larger ML evaluation system later.
 
 ## Requirements
 
-- Python 3.10 or newer
-- `pip` and a virtual environment (recommended)
+- Python 3.10+
+- `pip` and a virtual environment
 
-Python dependencies (installed below): `cryptography`, `numpy`.
-
----
+Dependencies (installed below): `cryptography`, `numpy`.
 
 ## Setup
 
@@ -29,30 +25,24 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
----
-
 ## Quick start
-
-Run the full demonstration — this is what you show / screenshot for the report:
 
 ```bash
 python3 demo.py
 ```
 
-It executes four scenarios in order and prints `[PASS]` / `[FAIL]` for each:
+This runs four scenarios and prints `[PASS]` or `[FAIL]` for each:
 
-1. **Clean flow** — train, sign, verify (PASS), use the model.
-2. **Tampering** — one weight is altered; verification FAILS and the model is refused. You also see the model's accuracy collapse, so the consequence is visible, not just a hash mismatch.
-3. **Forgery attempt** — trying to produce a valid signature without the private key FAILS.
-4. **Key substitution** — an attacker re-signs the tampered params with *their own* key. Verification PASSES against the attacker's key but FAILS against the trusted (pinned) public key — showing that signatures need a trust anchor.
+1. **Clean flow** - train, sign, verify (PASS), run inference.
+2. **Tampering** - one weight is altered; verification fails and the model is rejected. The demo also runs the tampered model so you can see the accuracy collapse, not just a hash mismatch.
+3. **Forgery attempt** - trying to produce a valid signature without the private key fails.
+4. **Key substitution** - an attacker re-signs tampered params with their own key. It verifies against the attacker's key but fails against the pinned trusted key, showing why signatures need a trust anchor.
 
-`demo.py` resets state between runs, so you can run it as many times as you like.
+You can run `demo.py` as many times as you want; it resets state between runs.
 
----
+## Running manually
 
-## Running the steps manually
-
-If you want to drive the pieces yourself instead of the all-in-one demo:
+If you want to drive things step by step:
 
 ```bash
 # 1. Train the toy model -> params/model.json
@@ -70,16 +60,14 @@ ok, msg = integrity.verify_params('params/model.json', 'keys/public.pem', 'param
 print(ok, msg)"
 ```
 
-Step 3 prints `True OK` on intact parameters. Edit a number in `params/model.json` and re-run step 3 — it will print `False` with the reason.
-
----
+Step 3 prints `True OK` on intact parameters. Edit a number in `params/model.json` and re-run -- it'll print `False` with the reason.
 
 ## Project layout
 
 ```
 param-integrity-guard/
 ├── train_model.py        # trains a toy logistic-regression model, saves params
-├── integrity.py          # CORE: keygen, canonical serialization, sign, verify
+├── integrity.py          # core: keygen, canonical serialization, sign, verify
 ├── demo.py               # runs the four scenarios with PASS/FAIL output
 ├── requirements.txt
 ├── .gitignore
@@ -87,42 +75,36 @@ param-integrity-guard/
 │   ├── model.json        # the trained parameters (the asset being protected)
 │   └── model.sig.json    # detached signature manifest
 └── keys/
-    ├── private.pem       # signing key — GITIGNORED, never commit
-    └── public.pem        # verification key — distributed with the model
+    ├── private.pem       # signing key -- gitignored, never commit
+    └── public.pem        # verification key -- distributed with the model
 ```
-
----
 
 ## Integrating into a larger system
 
-`integrity.py` is the reusable part. Anywhere a bigger system loads model parameters or learned state, call the verifier first and refuse to proceed on failure:
+`integrity.py` is the reusable part. Wherever a system loads model parameters, call the verifier first and refuse to proceed on failure:
 
 ```python
 import integrity
 
 ok, msg = integrity.verify_params(
     "params/model.json",
-    "keys/public.pem",          # a PINNED, trusted public key
+    "keys/public.pem",          # a pinned, trusted public key
     "params/model.sig.json",
 )
 if not ok:
     raise SystemExit(f"Refusing to load model: integrity check failed ({msg})")
 
-# ... safe to load parameters and run inference ...
+# safe to load parameters and run inference
 ```
 
-The important detail: the `public.pem` you verify against must be a **pinned, trusted** key shipped through a separate channel from the parameters. Scenario 4 in the demo shows why.
-
----
+One thing to keep in mind: the `public.pem` you verify against needs to be a pinned, trusted key shipped through a separate channel from the parameters. Scenario 4 in the demo shows why this matters.
 
 ## Troubleshooting
 
-- **`ModuleNotFoundError: cryptography`** — activate the venv and re-run `pip install -r requirements.txt`.
-- **Verification fails on a clean model** — make sure `params/model.json` was not reformatted by an editor; canonical serialization is whitespace/key-order independent, but changing a numeric value (even trailing precision) changes the hash. Re-sign after any legitimate change.
-- **No colours in output** — expected when piping to a file or a non-TTY terminal; PASS/FAIL still print as plain text.
-
----
+- **`ModuleNotFoundError: cryptography`** -- activate the venv and re-run `pip install -r requirements.txt`.
+- **Verification fails on a clean model** -- make sure `params/model.json` wasn't reformatted by your editor. Canonical serialization is whitespace/key-order independent, but any numeric change (even floating point precision) will change the hash. Re-sign after any legitimate change.
+- **No colors in output** -- expected when piping to a file or a non-TTY terminal. PASS/FAIL still print as plain text.
 
 ## How it works
 
-See [`DOCUMENTATION.md`](DOCUMENTATION.md) for the threat model, the cryptographic design (canonical serialization, hashing vs. signing, the manifest), and why this protects **integrity/authenticity** rather than confidentiality.
+See [DOCUMENTATION.md](DOCUMENTATION.md) for the threat model, the cryptographic design (canonical serialization, hashing vs. signing, the manifest), and why this protects integrity/authenticity rather than confidentiality.
