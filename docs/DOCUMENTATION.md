@@ -1,12 +1,12 @@
-# Technical documentation -- param-integrity-guard
+# Technical documentation - param-integrity-guard
 
 How the tool protects the integrity of trained ML parameters, why each design choice was made, and what the system does and doesn't defend against.
 
 ## 1. Problem and threat model
 
-After training, a machine learning model is just a set of numbers -- weights and biases -- sitting on disk. A system loads those numbers and uses them to make decisions. If an attacker can modify those numbers between training and deployment, they control the model's behavior. This is a model/data-poisoning attack (OWASP LLM04 in the LLM setting; more generally an integrity attack on a trained artifact).
+After training, a machine learning model is just a set of numbers (weights and biases) sitting on disk. A system loads those numbers and uses them to make decisions. If an attacker can modify those numbers between training and deployment, they control the model's behavior. This is a model/data-poisoning attack (OWASP LLM04 in the LLM setting; more generally an integrity attack on a trained artifact).
 
-The assumed attacker can read and write the parameter file -- a compromised storage location, a tampered artifact in transit, a malicious step in a supply chain. The goal is to detect any change to the parameters before the model is used and refuse to load a modified one. Knowing *who* produced the parameters (authenticity) matters too, not just that they're unchanged.
+The assumed attacker can read and write the parameter file, a compromised storage location, a tampered artifact in transit, a malicious step in a supply chain. The goal is to detect any change to the parameters before the model is used and refuse to load a modified one. Knowing *who* produced the parameters (authenticity) matters too, not just that they're unchanged.
 
 What's out of scope: keeping the parameters secret. The goal here is integrity and authenticity, not confidentiality. Section 6 gets into why that distinction matters.
 
@@ -19,13 +19,13 @@ What's out of scope: keeping the parameters secret. The goal here is integrity a
 | Deterministic input to hash/sign | Canonical JSON serialization | - |
 | Key identification | SHA-256 fingerprint of the public key | FIPS 180-4 |
 
-**Why digital signatures instead of a MAC?** A MAC (e.g. HMAC) uses one shared secret for both producing and verifying the tag -- anyone who can verify can also forge. Signatures split this: the private key signs, the public key only verifies. The model publisher keeps the private key offline; anyone can verify with the public key but can't produce a new valid signature. That asymmetry is exactly what you need for distributing a trained model.
+**Why digital signatures instead of a MAC?** A MAC (e.g. HMAC) uses one shared secret for both producing and verifying the tag, anyone who can verify can also forge. Signatures split this: the private key signs, the public key only verifies. The model publisher keeps the private key offline; anyone can verify with the public key but can't produce a new valid signature. That asymmetry is exactly what you need for distributing a trained model.
 
 **Why Ed25519?** It's fast, misuse-resistant, uses deterministic signing (no fragile per-signature randomness), and has small keys and signatures. None of the foot-guns that older schemes have.
 
 ## 3. Canonical serialization
 
-A signature is computed over bytes, but model parameters are a structured object (a dict of lists and numbers). The same logical parameters can serialize to different byte strings depending on key order, whitespace, or float formatting -- and any byte difference produces a completely different hash and an invalid signature.
+A signature is computed over bytes, but model parameters are a structured object (a dict of lists and numbers). The same logical parameters can serialize to different byte strings depending on key order, whitespace, or float formatting and any byte difference produces a completely different hash and an invalid signature.
 
 To make signing and verification reproducible, both sides serialize parameters the same way:
 
@@ -33,13 +33,13 @@ To make signing and verification reproducible, both sides serialize parameters t
 json.dumps(params, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 ```
 
-- `sort_keys=True` -- fixes key order.
-- `separators=(",", ":")` -- removes whitespace.
-- UTF-8 -- fixes the byte encoding.
+- `sort_keys=True` - fixes key order.
+- `separators=(",", ":")` - removes whitespace.
+- UTF-8 - fixes the byte encoding.
 
 This is the same idea behind canonicalization in real signing systems (JSON Canonicalization Scheme, COSE/CBOR canonical form, etc.). It's a small detail that matters a lot: skip it and verification becomes flaky for reasons that have nothing to do with security.
 
-> Floating-point parameters are serialized via Python's `repr`-based JSON encoding, which is deterministic for a given value. For a production system handling parameters from different sources, you'd want to pin an explicit format -- see Limitations.
+> Floating-point parameters are serialized via Python's `repr`-based JSON encoding, which is deterministic for a given value. For a production system handling parameters from different sources, you'd want to pin an explicit format - see Limitations.
 
 ## 4. Signing flow
 
@@ -58,7 +58,7 @@ The signature is over the canonical bytes. SHA-256 is recorded separately in the
 
 ### The manifest (params/model.sig.json)
 
-A detached signature -- the signature lives beside the parameters rather than inside them, so the parameter file stays a clean, usable artifact.
+A detached signature - the signature lives beside the parameters rather than inside them, so the parameter file stays a clean, usable artifact.
 
 ```json
 {
@@ -73,7 +73,7 @@ A detached signature -- the signature lives beside the parameters rather than in
 }
 ```
 
-`public_key_id` lets a verifier know which key signed this manifest -- relevant for the key-substitution scenario.
+`public_key_id` lets a verifier know which key signed this manifest - relevant for the key-substitution scenario.
 
 ## 5. Verification flow
 
@@ -89,15 +89,15 @@ load public key, manifest.signature    |
                            valid -> PASS        invalid -> FAIL
 ```
 
-`verify_params` returns `(bool, reason)` and never raises on a bad signature -- an invalid signature is an expected outcome, not an error. Only after a PASS does the surrounding system load and use the parameters.
+`verify_params` returns `(bool, reason)` and never raises on a bad signature (an invalid signature is an expected outcome), not an error. Only after a PASS does the surrounding system load and use the parameters.
 
 ## 6. Integrity vs. confidentiality
 
-Encryption protects confidentiality -- it stops an attacker from *reading* the parameters. It does nothing to stop them from *changing* the parameters. An attacker who can flip bytes in an encrypted blob still corrupts the model; they just can't read it while doing so.
+Encryption protects confidentiality, it stops an attacker from *reading* the parameters. It does nothing to stop them from *changing* the parameters. An attacker who can flip bytes in an encrypted blob still corrupts the model; they just can't read it while doing so.
 
 This project doesn't encrypt the parameters, and that's intentional. The threat is tampering, and the right tool for that is an integrity/authenticity mechanism (a signature), not a cipher. A confidential-but-unsigned model is fully poisonable; an unencrypted-but-signed model detects the attack. That contrast is the main point.
 
-This is also where cryptography stops being the answer for AI security in general. Signatures protect the artifact at rest and in transit, but they can't defend against attacks that come through the legitimate input path -- prompt injection, adversarial inputs, query-based model extraction. Those require different approaches entirely.
+This is also where cryptography stops being the answer for AI security in general. Signatures protect the artifact at rest and in transit, but they can't defend against attacks that come through the legitimate input path - prompt injection, adversarial inputs, query-based model extraction. Those require different approaches entirely.
 
 ## 7. The four demonstration scenarios
 
@@ -132,8 +132,8 @@ To integrate: call `verify_params` against a pinned public key before loading an
 
 ## 10. References
 
-- RFC 8032 -- Edwards-Curve Digital Signature Algorithm (EdDSA / Ed25519)
-- FIPS 180-4 -- Secure Hash Standard (SHA-256)
-- NIST SP 800-57 -- Recommendation for Key Management
-- OWASP Top 10 for LLM Applications (2025) -- LLM04: Data and Model Poisoning
-- `cryptography` library documentation -- Ed25519 signing and verification
+- RFC 8032 - Edwards-Curve Digital Signature Algorithm (EdDSA / Ed25519)
+- FIPS 180-4 - Secure Hash Standard (SHA-256)
+- NIST SP 800-57 - Recommendation for Key Management
+- OWASP Top 10 for LLM Applications (2025) - LLM04: Data and Model Poisoning
+- `cryptography` library documentation - Ed25519 signing and verification
