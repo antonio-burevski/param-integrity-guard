@@ -101,9 +101,9 @@ One thing to keep in mind: the `public.pem` you verify against needs to be a pin
 
 ## Troubleshooting
 
-- **`ModuleNotFoundError: cryptography`** -- activate the venv and re-run `pip install -r requirements.txt`.
-- **Verification fails on a clean model** -- make sure `params/model.json` wasn't reformatted by your editor. Canonical serialization is whitespace/key-order independent, but any numeric change (even floating point precision) will change the hash. Re-sign after any legitimate change.
-- **No colors in output** -- expected when piping to a file or a non-TTY terminal. PASS/FAIL still print as plain text.
+- **`ModuleNotFoundError: cryptography`** - activate the venv and re-run `pip install -r requirements.txt`.
+- **Verification fails on a clean model** - make sure `params/model.json` wasn't reformatted by your editor. Canonical serialization is whitespace/key-order independent, but any numeric change (even floating point precision) will change the hash. Re-sign after any legitimate change.
+- **No colors in output** - expected when piping to a file or a non-TTY terminal. PASS/FAIL still print as plain text.
 
 ## How it works
 
